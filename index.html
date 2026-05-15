@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hidrogest - Editor Motion & Ripples</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & Babel -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-[#05070a] text-slate-200 m-0 p-0 overflow-hidden w-screen h-screen font-sans">
+
+    <div id="root" class="w-full h-full"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Cores Hidrogest ---
+        const HIDRO_COLORS = { 
+            dark: '#0F2A4A', 
+            brand: '#005B9F', 
+            accent: '#52B6E5',
+            white: '#FFFFFF',
+            chroma: '#00ff00' 
+        };
+
+        const subtitleData = [
+            { id: 1, start: 0.200, end: 0.867, text: "O futuro da" },
+            { id: 2, start: 0.867, end: 1.768, text: "infraestrutura" },
+            { id: 3, start: 1.768, end: 2.702, text: "depende das ações" },
+            { id: 4, start: 2.702, end: 4.137, text: "que tomamos hoje." },
+            { id: 5, start: 4.137, end: 5.672, text: "E é exatamente nesse ponto" },
+            { id: 6, start: 5.672, end: 7.641, text: "que a Hidrogest atua," },
+            { id: 7, start: 7.641, end: 9.343, text: "desenvolvendo soluções voltadas" },
+            { id: 8, start: 9.343, end: 10.644, text: "à gestão hídrica," },
+            { id: 9, start: 10.644, end: 12.212, text: "planejamento técnico" },
+            { id: 10, start: 12.212, end: 13.914, text: "e eficiência operacional." },
+            { id: 11, start: 13.914, end: 14.815, text: "A empresa trabalha" },
+            { id: 12, start: 14.815, end: 15.582, text: "para transformar" },
+            { id: 13, start: 15.582, end: 17.017, text: "desafios complexos" },
+            { id: 14, start: 17.017, end: 18.786, text: "em processos mais inteligentes" },
+            { id: 15, start: 18.786, end: 20.154, text: "e sustentáveis," },
+            { id: 16, start: 20.154, end: 22.156, text: "com tecnologia, análise" },
+            { id: 17, start: 22.156, end: 23.591, text: "e visão estratégica," },
+            { id: 18, start: 23.591, end: 24.492, text: "a Hidrogest" },
+            { id: 19, start: 24.492, end: 25.993, text: "contribui para operações" },
+            { id: 20, start: 25.993, end: 26.794, text: "mais seguras," },
+            { id: 21, start: 26.794, end: 28.629, text: "organizadas e preparadas" },
+            { id: 22, start: 28.629, end: 29.330, text: "para o futuro." },
+            { id: 23, start: 29.330, end: 30.831, text: "Porque quando inovação" },
+            { id: 24, start: 30.831, end: 32.867, text: "e planejamento caminham juntos," },
+            { id: 25, start: 32.867, end: 33.367, text: "o resultado" },
+            { id: 26, start: 33.367, end: 35.169, text: "vai além da infraestrutura." },
+            { id: 27, start: 35.169, end: 36.437, text: "Ele impacta cidades," },
+            { id: 28, start: 36.437, end: 37.739, text: "empresas e pessoas," },
+            { id: 29, start: 37.739, end: 39.307, text: "porque construir o futuro" },
+            { id: 30, start: 39.307, end: 40.975, text: "exige mais do que a estrutura." },
+            { id: 31, start: 40.975, end: 42.143, text: "Exige estratégia." }
+        ];
+
+        // --- UI Icons ---
+        const IconBase = ({ children, size = 18, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>
+        );
+        const Play = () => <IconBase><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></IconBase>;
+        const Pause = () => <IconBase><rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/></IconBase>;
+        const Upload = () => <IconBase><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></IconBase>;
+        const Camera = () => <IconBase><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></IconBase>;
+
+        // Função de Suavização Matemática do User Code
+        const easeInOutCubic = t => t < .5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1;
+
+        function App() {
+            const [isPlaying, setIsPlaying] = useState(false);
+            const [activeSubtitle, setActiveSubtitle] = useState(null);
+            const [bgMode, setBgMode] = useState('chroma');
+            const [localVideoUrl, setLocalVideoUrl] = useState('');
+            const [isRecordingMode, setIsRecordingMode] = useState(false);
+            const [countdown, setCountdown] = useState(null);
+            
+            const videoRef = useRef(null);
+            const canvasRef = useRef(null);
+            const fileInputRef = useRef(null);
+            const timeRef = useRef(0);
+            const progressBarRef = useRef(null);
+            const activeSubRef = useRef(null);
+
+            const totalDuration = 42.5;
+
+            // Motor Gráfico de Assets e Movimento baseado no User Code
+            const drawMotionAssets = (ctx, time, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                const maxR = Math.hypot(w, h) * 1.1; 
+
+                // Função auxiliar que reproduz as configurações do código original do utilizador
+                const drawEffect = (config, timeOffset = 0) => {
+                    let cx = w / 2, cy = h / 2;
+                    if (config.xAlign === 'left') cx = 0;
+                    if (config.xAlign === 'right') cx = w;
+                    if (config.yAlign === 'top') cy = 0;
+                    if (config.yAlign === 'bottom') cy = h;
+
+                    // Adapta o ciclo de 4.5s
+                    const progress = ((time + timeOffset) % 4.5) / 4.5;
+
+                    if (config.type === 'ripple') {
+                        for (let i = 0; i < config.count; i++) {
+                            const offset = i / config.count;
+                            let p = (progress + offset) % 1;
+                            
+                            const radius = p * maxR;
+                            const cIdx = i % config.colors.length;
+                            const sIdx = i % config.strokes.length;
+                            
+                            let alpha = 1;
+                            if (p < 0.1) alpha = p / 0.1;
+                            if (p > 0.8) alpha = 1 - ((p - 0.8) / 0.2);
+
+                            // Opacidade MUITO MAIS SUBTIL para não tampar o vídeo (de 0.4 para 0.15)
+                            ctx.globalAlpha = alpha * 0.15; 
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                            ctx.strokeStyle = config.colors[cIdx];
+                            ctx.lineWidth = config.strokes[sIdx];
+                            ctx.stroke();
+                            ctx.globalAlpha = 1;
+                        }
+                    } 
+                    else if (config.type === 'shockwave') {
+                        const easeP = easeInOutCubic(progress);
+                        const radius = easeP * maxR;
+                        let alpha = progress > 0.6 ? 1 - ((progress - 0.6) / 0.4) : 1;
+                        
+                        // Opacidade MUITO MAIS SUBTIL (de 0.2 para 0.1)
+                        ctx.globalAlpha = alpha * 0.1;
+                        ctx.beginPath();
+                        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                        ctx.strokeStyle = config.color;
+                        ctx.lineWidth = Math.max(1, config.strokeBase * (1 - easeP)); 
+                        ctx.stroke();
+                        ctx.globalAlpha = 1;
+                    }
+                };
+
+                // Asset 1: Ripple Escuro + Ciano (Canto Inferior Esquerdo) - Fino e menos denso
+                drawEffect({
+                    type: 'ripple', xAlign: 'left', yAlign: 'bottom',
+                    colors: [HIDRO_COLORS.dark, HIDRO_COLORS.accent], strokes: [3, 1], count: 3
+                }, 0);
+
+                // Asset 2: Ripple Misto (Canto Superior Direito) - Fino e menos denso
+                drawEffect({
+                    type: 'ripple', xAlign: 'right', yAlign: 'top',
+                    colors: [HIDRO_COLORS.accent, HIDRO_COLORS.white], strokes: [2], count: 3
+                }, 2.25);
+
+                // Asset 3: Onda de Choque Lenta (Centro) - Base muito mais fina (de 150px para 25px)
+                drawEffect({
+                    type: 'shockwave', xAlign: 'center', yAlign: 'center',
+                    color: HIDRO_COLORS.accent, strokeBase: 25
+                }, 1.0);
+            };
+
+            const togglePlay = () => {
+                const newState = !isPlaying;
+                setIsPlaying(newState);
+                if (videoRef.current) {
+                    if (newState) videoRef.current.play().catch(()=>{});
+                    else videoRef.current.pause();
+                }
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const url = URL.createObjectURL(file);
+                    setLocalVideoUrl(url);
+                    setBgMode('video');
+                }
+            };
+
+            const startRecording = () => {
+                setIsRecordingMode(true);
+                setCountdown(5);
+                timeRef.current = 0;
+            };
+
+            useEffect(() => {
+                let frameId;
+                let lastNow = performance.now();
+
+                const update = (now) => {
+                    if (isPlaying && countdown === null) {
+                        const delta = (now - lastNow) / 1000;
+                        
+                        if (videoRef.current && bgMode === 'video' && videoRef.current.readyState >= 2) {
+                            timeRef.current = videoRef.current.currentTime;
+                        } else {
+                            timeRef.current += delta;
+                        }
+
+                        if (timeRef.current >= totalDuration) {
+                            timeRef.current = 0;
+                            setIsPlaying(false);
+                            if (videoRef.current) videoRef.current.currentTime = 0;
+                        }
+
+                        if (progressBarRef.current) {
+                            progressBarRef.current.style.width = `${(timeRef.current / totalDuration) * 100}%`;
+                        }
+                        if (canvasRef.current) {
+                            const ctx = canvasRef.current.getContext('2d');
+                            drawMotionAssets(ctx, timeRef.current, canvasRef.current.width, canvasRef.current.height);
+                        }
+
+                        const sub = subtitleData.find(s => timeRef.current >= s.start && timeRef.current <= s.end);
+                        if (sub?.id !== activeSubRef.current?.id) {
+                            activeSubRef.current = sub;
+                            setActiveSubtitle(sub);
+                        }
+                    }
+                    lastNow = now;
+                    frameId = requestAnimationFrame(update);
+                };
+
+                frameId = requestAnimationFrame(update);
+                return () => cancelAnimationFrame(frameId);
+            }, [isPlaying, countdown, bgMode]);
+
+            useEffect(() => {
+                if (countdown === null) return;
+                if (countdown > 0) {
+                    const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+                    return () => clearTimeout(timer);
+                } else {
+                    setCountdown(null);
+                    setIsPlaying(true);
+                }
+            }, [countdown]);
+
+            return (
+                <div className="flex w-full h-full bg-[#03060a]">
+                    <style>{`
+                        @keyframes textIn {
+                            from { transform: translateX(-20px); opacity: 0; filter: blur(5px); }
+                            to { transform: translateX(0); opacity: 1; filter: blur(0); }
+                        }
+                        .animate-text { animation: textIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+                        
+                        @keyframes waterFloating {
+                            0%, 100% { transform: translateY(0) rotate(0.5deg); }
+                            50% { transform: translateY(-8px) rotate(-0.5deg); }
+                        }
+                        .floating-box { animation: waterFloating 5s ease-in-out infinite; }
+                        
+                        .glass-box { background: rgba(15, 42, 74, 0.85); backdrop-filter: blur(25px); border-left: 5px solid #52B6E5; }
+                    `}</style>
+
+                    {/* Sidebar */}
+                    {!isRecordingMode && (
+                        <div className="w-80 h-full bg-[#080b12] border-r border-white/5 p-8 z-50 flex flex-col overflow-y-auto">
+                            <div className="mb-10">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-2 h-6 bg-[#005B9F]"></div>
+                                    <h1 className="text-xl font-black text-white tracking-tighter">HIDROGEST</h1>
+                                </div>
+                                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-[0.3em] mt-2 ml-5">Motion Engine v4</p>
+                            </div>
+
+                            <button onClick={togglePlay} className={`w-full py-4 rounded-xl flex items-center justify-center gap-3 font-bold transition-all shadow-xl ${isPlaying ? 'bg-white text-black' : 'bg-[#005B9F] text-white hover:bg-[#004e8a]'}`}>
+                                {isPlaying ? <Pause /> : <Play />}
+                                {isPlaying ? 'PAUSAR' : 'REPRODUZIR'}
+                            </button>
+
+                            <div className="mt-8 space-y-6">
+                                <div className="space-y-3">
+                                    <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Ficheiro de Vídeo</p>
+                                    <input type="file" accept="video/*" className="hidden" ref={fileInputRef} onChange={handleFileUpload} />
+                                    <button 
+                                        onClick={() => fileInputRef.current.click()}
+                                        className="w-full py-3 px-4 rounded-lg bg-white/5 border border-white/10 text-xs font-bold flex items-center justify-between hover:bg-white/10 transition-colors"
+                                    >
+                                        {localVideoUrl ? "VÍDEO PRONTO ✓" : "CARREGAR VÍDEO"}
+                                        <Upload />
+                                    </button>
+                                    
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <button onClick={() => setBgMode('video')} className={`py-3 text-[10px] font-black rounded-lg border transition-all ${bgMode === 'video' ? 'bg-slate-700 border-white/20 text-white' : 'border-white/5 text-slate-500'}`}>MODO VÍDEO</button>
+                                        <button onClick={() => setBgMode('chroma')} className={`py-3 text-[10px] font-black rounded-lg border transition-all ${bgMode === 'chroma' ? 'bg-[#00ff00] border-black/10 text-black' : 'border-white/5 text-slate-500'}`}>CHROMA</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="mt-auto pt-6 border-t border-white/5">
+                                <button onClick={startRecording} className="w-full py-4 bg-white text-black rounded-xl font-black text-xs flex items-center justify-center gap-2 hover:scale-[1.02] transition-transform shadow-2xl">
+                                    <Camera /> MODO GRAVAÇÃO
+                                </button>
+                                <p className="text-[9px] text-center text-slate-500 mt-4 leading-relaxed tracking-tight tracking-widest">Ative a gravação no OBS e inicie o vídeo.</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Preview Area */}
+                    <div className="flex-1 flex items-center justify-center relative p-8">
+                        {countdown !== null && (
+                            <div className="absolute inset-0 z-[100] bg-black/95 flex flex-col items-center justify-center">
+                                <div className="text-8xl font-black text-white animate-pulse">{countdown}</div>
+                                <p className="text-[#52B6E5] font-bold tracking-[0.4em] mt-8 uppercase text-sm">Prepare a Gravação</p>
+                            </div>
+                        )}
+
+                        {isRecordingMode && countdown === null && (
+                            <button onClick={() => {setIsRecordingMode(false); setIsPlaying(false);}} className="absolute top-10 left-10 z-50 text-[10px] font-bold text-white/20 hover:text-white px-4 py-2 border border-white/10 rounded-full transition-all uppercase tracking-widest">Voltar</button>
+                        )}
+
+                        <div 
+                            className="relative shadow-[0_50px_100px_rgba(0,0,0,0.8)] transition-all duration-700 overflow-hidden"
+                            style={{
+                                aspectRatio: '9/16',
+                                height: isRecordingMode ? '100vh' : '88vh',
+                                background: bgMode === 'chroma' ? HIDRO_COLORS.chroma : '#000',
+                                borderRadius: isRecordingMode ? '0px' : '24px'
+                            }}
+                        >
+                            {/* Motor de Motion Assets (Canvas) usando a lógica enviada pelo user */}
+                            <canvas ref={canvasRef} width="1080" height="1920" className="absolute inset-0 w-full h-full z-10 pointer-events-none" />
+
+                            {/* Background Video */}
+                            {bgMode === 'video' && (
+                                <div className="absolute inset-0 z-0">
+                                    <video 
+                                        ref={videoRef} 
+                                        src={localVideoUrl}
+                                        className="w-full h-full object-cover opacity-60 contrast-110 saturate-125" 
+                                        playsInline
+                                        loop
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/90"></div>
+                                </div>
+                            )}
+
+                            {/* Subtitles Area */}
+                            <div className="absolute bottom-40 left-0 right-0 px-8 z-20 pointer-events-none">
+                                {activeSubtitle && (
+                                    <div className="floating-box flex flex-col items-start gap-4">
+                                        {/* Lettering com Glassmorphism (Aviso Water Infra. Removido) */}
+                                        <div className="glass-box p-6 rounded-tr-3xl rounded-bl-3xl shadow-2xl relative overflow-hidden w-full">
+                                            {/* Glow interno dinâmico */}
+                                            <div className="absolute -top-10 -right-10 w-40 h-40 bg-[#52B6E5] opacity-5 blur-[60px]"></div>
+
+                                            <p className="text-[20px] md:text-[22px] font-black text-white leading-[1.2] uppercase tracking-tight animate-text">
+                                                {activeSubtitle.text.split(' ').map((word, i) => {
+                                                    const cleanWord = word.toLowerCase().replace(/[^a-z]/g, "");
+                                                    const isSpecial = ["hidrogest", "estratégia", "hídrica", "futuro", "infraestrutura", "inteligentes", "planejamento", "eficiência", "processos"].includes(cleanWord);
+                                                    return (
+                                                        <span key={i} className="inline-block mr-1.5" style={{ animationDelay: `${i * 0.05}s` }}>
+                                                            {isSpecial ? <span className="text-[#52B6E5] drop-shadow-[0_0_8px_rgba(82,182,229,0.4)]">{word}</span> : word}
+                                                        </span>
+                                                    );
+                                                })}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Timeline Bar */}
+                            <div className="absolute bottom-0 left-0 w-full h-2 bg-white/10 z-30">
+                                <div ref={progressBarRef} className="h-full bg-gradient-to-r from-[#005B9F] via-[#52B6E5] to-[#FFFFFF] shadow-[0_0_20px_rgba(0,91,159,0.5)]" style={{ width: '0%' }}></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
